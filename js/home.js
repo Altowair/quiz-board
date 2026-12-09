@@ -53,8 +53,8 @@ App.Home = (function () {
           App.el('div', { className: 'game-info' }, [info, ' ', badge]),
         ]),
         App.el('div', { className: 'game-item-buttons' }, [
-          App.el('button', { className: 'btn btn-gold', type: 'button', onclick: function () { App.Board.open(game.id); } }, t('play')),
-          App.el('button', { className: 'btn btn-blue', type: 'button', onclick: function () { App.Editor.open(App.Storage.getGame(game.id), false); } }, t('edit')),
+          App.el('button', { className: 'btn btn-primary', type: 'button', onclick: function () { App.Board.open(game.id); } }, t('play')),
+          App.el('button', { className: 'btn btn-secondary', type: 'button', onclick: function () { App.Editor.open(App.Storage.getGame(game.id), false); } }, t('edit')),
           App.el('button', { className: 'btn btn-ghost', type: 'button', onclick: function () { duplicate(game); } }, t('duplicate')),
           App.el('button', { className: 'btn btn-danger', type: 'button', onclick: function () { remove(game); } }, t('delete')),
         ]),
@@ -72,6 +72,7 @@ App.Home = (function () {
     const sure = await App.confirmBox(t('deleteConfirm', { name: game.name || t('untitled') }));
     if (sure) {
       App.Storage.deleteGame(game.id);
+      App.Images.cleanup();   // delete its pictures (unless another game uses them)
       render();
     }
   }

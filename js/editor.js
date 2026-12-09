@@ -31,7 +31,8 @@ App.Editor = (function () {
   /** Open the editor for a game. */
   function open(game, newGame) {
     draft = JSON.parse(JSON.stringify(game));      // deep copy
-    savedJson = newGame ? '' : JSON.stringify(game);
+    if (!draft.catImagePos) draft.catImagePos = 'below';   // games made before pictures existed
+    savedJson = newGame ? '' : JSON.stringify(draft);   // compare against the draft, defaults included
     isNew = !!newGame;
     original = sizesOf(game);
     App.showScreen('editor');
@@ -91,6 +92,14 @@ App.Editor = (function () {
       field(t('timerSeconds'), secondsInput),
       field(t('sound'), checkbox(t('soundOn'), draft.soundOn, function (on) { draft.soundOn = on; })),
     ]));
+
+    // Where category pictures go on the board: under or beside the title
+    const posSelect = App.el('select');
+    [['below', t('posBelow')], ['beside', t('posBeside')]].forEach(function (opt) {
+      posSelect.append(App.el('option', { value: opt[0], selected: draft.catImagePos === opt[0] }, opt[1]));
+    });
+    posSelect.addEventListener('change', function () { draft.catImagePos = posSelect.value; });
+    settings.append(field(t('catImagePos'), posSelect));
     body.append(settings);
 
     // --- Teams ---
@@ -110,15 +119,21 @@ App.Editor = (function () {
       block.append(App.el('div', { className: 'category-head' }, [
         App.el('span', { className: 'cat-num' }, t('categoryN', { n: c + 1 })),
         textInput(cat.title, function (v) { cat.title = v; }, 'input-big', true, t('categoryTitle')),
+        // A small picture that represents the category (optional)
+        imagePicker(function () { return cat.image; }, function (id) { cat.image = id; }, 500, 'cat'),
       ]));
       block.append(App.el('div', { className: 'question-row question-labels' }, [
-        App.el('span'), App.el('span', null, t('question')), App.el('span', null, t('answer')),
+        App.el('span'), App.el('span', null, t('question')), App.el('span', null, t('answer')), App.el('span', null, t('picture')),
       ]));
       cat.questions.forEach(function (q, i) {
+        const questionBox = textArea(q.text, function (v) { q.text = v; }, t('question'));
+        // A question with a picture but no text is fine (e.g. "Whose flag is this?")
+        questionBox.hasImage = function () { return !!q.image; };
         block.append(App.el('div', { className: 'question-row' }, [
           App.el('span', { className: 'q-pts q-pts-' + i }, draft.points[i]),
-          textArea(q.text, function (v) { q.text = v; }, t('question')),
+          questionBox,
           textArea(q.answer, function (v) { q.answer = v; }, t('answer')),
+          imagePicker(function () { return q.image; }, function (id) { q.image = id; updateEmptySummary(); }, 1600, 'question'),
         ]));
       });
       catsPanel.append(block);
@@ -129,6 +144,61 @@ App.Editor = (function () {
   }
 
   // ---------- Small builders for form controls ----------
+
+  /**
+   * A picture chooser: shows "Add picture", or a thumbnail with a ✕ to
+   * remove it. You can also drag a picture file onto it.
+   *  getId()   – returns the current picture id (or null)
+   *  setId(id) – stores a new id (or null to remove)
+   *  maxSize   – longest side in pixels after shrinking
+   *  kind      – 'cat' or 'question' (only changes the size a little)
+   */
+  function imagePicker(getId, setId, maxSize, kind) {
+    const wrap = App.el('div', { className: 'img-picker ' + kind, title: t('addPictureHint') });
+    // A hidden file box; our nicer button "clicks" it for us.
+    const fileInput = App.el('input', { type: 'file', accept: 'image/*', className: 'hidden' });
+
+    function draw() {
+      wrap.innerHTML = '';
+      wrap.append(fileInput);
+      const id = getId();
+      if (id) {
+        const img = App.el('img', { className: 'img-thumb', alt: '', title: t('changePicture'), onclick: function () { fileInput.click(); } });
+        App.Images.get(id).then(function (src) { if (src) img.src = src; });
+        const remove = App.el('button', { type: 'button', className: 'img-remove', title: t('removePicture'), onclick: function () { setId(null); draw(); } }, '✕');
+        wrap.append(img, remove);
+      } else {
+        wrap.append(App.el('button', { type: 'button', className: 'btn btn-small btn-ghost img-add', onclick: function () { fileInput.click(); } }, t('addPicture')));
+      }
+    }
+
+    async function useFile(file) {
+      if (!file) return;
+      try {
+        const id = await App.Images.importFile(file, maxSize);
+        setId(id);
+        draw();
+      } catch (err) {
+        App.alertBox(err.message === 'quota' ? t('storageFull') : t('pictureError'));
+      }
+    }
+
+    fileInput.addEventListener('change', function () {
+      useFile(fileInput.files[0]);
+      fileInput.value = '';   // so choosing the same file again still works
+    });
+    // Drag and drop
+    wrap.addEventListener('dragover', function (e) { e.preventDefault(); wrap.classList.add('drag'); });
+    wrap.addEventListener('dragleave', function () { wrap.classList.remove('drag'); });
+    wrap.addEventListener('drop', function (e) {
+      e.preventDefault();
+      wrap.classList.remove('drag');
+      useFile(e.dataTransfer.files[0]);
+    });
+
+    draw();
+    return wrap;
+  }
 
   function field(labelText, control) {
     return App.el('div', { className: 'field' }, [
@@ -170,7 +240,7 @@ App.Editor = (function () {
 
   /** A dropdown with the numbers min..max. */
   function numberSelect(min, max, current, onChange) {
-    const select = App.el('select', { className: 'btn btn-blue' });
+    const select = App.el('select', { className: 'btn btn-secondary' });
     for (let n = min; n <= max; n++) {
       select.append(App.el('option', { value: n, selected: n === current }, n));
     }
@@ -215,7 +285,8 @@ App.Editor = (function () {
       if (!cat.title.trim()) list.push(t('emptyCategory', { c: c + 1 }));
       cat.questions.forEach(function (q, i) {
         const missing = [];
-        if (!q.text.trim()) missing.push(t('question'));
+        // A picture counts as a question too.
+        if (!q.text.trim() && !q.image) missing.push(t('question'));
         if (!q.answer.trim()) missing.push(t('answer'));
         if (missing.length) {
           list.push(t('emptyQuestion', { c: c + 1, p: game.points[i], what: missing.join(' + ') }));
@@ -228,7 +299,8 @@ App.Editor = (function () {
   function updateEmptySummary() {
     // Outline every empty required box in red
     document.querySelectorAll('#editor-body [data-required]').forEach(function (el) {
-      el.classList.toggle('is-empty', !el.value.trim());
+      const filledByPicture = el.hasImage && el.hasImage();
+      el.classList.toggle('is-empty', !el.value.trim() && !filledByPicture);
     });
 
     const box = document.getElementById('empty-summary');
@@ -264,6 +336,8 @@ App.Editor = (function () {
 
     App.Storage.saveGame(draft);
     savedJson = JSON.stringify(draft);
+    // Delete pictures that were replaced or removed (keep the ones still in the editor).
+    App.Images.cleanup(App.Images.idsOf(draft));
     original = now;
     isNew = false;
 
@@ -283,6 +357,7 @@ App.Editor = (function () {
   async function goBack() {
     if (hasUnsavedChanges() && !(await App.confirmBox(t('unsavedChanges')))) return;
     draft = null;
+    App.Images.cleanup();   // forget pictures added but never saved
     App.Home.open();
   }
 

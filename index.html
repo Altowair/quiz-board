@@ -12,6 +12,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quiz Board</title>
   <link rel="stylesheet" href="css/style.css">
+  <!-- Apply the saved theme immediately, so the page never flashes in the wrong colors -->
+  <script>document.documentElement.dataset.theme = localStorage.getItem('quizboard.theme') || 'modern';</script>
 </head>
 <body>
 
@@ -19,14 +21,21 @@
   <section id="screen-home" class="screen">
     <header class="topbar">
       <h1 data-i18n="appTitle">Quiz Board</h1>
-      <!-- Language switch: shows the *other* language's name -->
-      <button id="lang-toggle" class="btn btn-ghost" type="button">العربية</button>
+      <div class="topbar-right">
+        <!-- Theme picker: app.js fills in the options -->
+        <label class="theme-picker">
+          <span data-i18n="theme">Theme</span>
+          <select class="theme-select"></select>
+        </label>
+        <!-- Language switch: shows the *other* language's name -->
+        <button id="lang-toggle" class="btn btn-ghost" type="button">العربية</button>
+      </div>
     </header>
 
     <main class="home-main">
       <div class="home-actions">
         <h2 data-i18n="myGames">My games</h2>
-        <button id="btn-create" class="btn btn-gold" type="button" data-i18n="createGame">+ Create new game</button>
+        <button id="btn-create" class="btn btn-primary" type="button" data-i18n="createGame">+ Create new game</button>
       </div>
       <!-- home.js fills this list -->
       <ul id="game-list" class="game-list"></ul>
@@ -39,8 +48,8 @@
       <button id="editor-back" class="btn btn-ghost" type="button" data-i18n="back">← Back</button>
       <h1 data-i18n="editGame">Edit game</h1>
       <div class="topbar-right">
-        <button id="editor-save" class="btn btn-gold" type="button" data-i18n="save">Save</button>
-        <button id="editor-play" class="btn btn-blue" type="button" data-i18n="saveAndPlay">Save &amp; play</button>
+        <button id="editor-save" class="btn btn-primary" type="button" data-i18n="save">Save</button>
+        <button id="editor-play" class="btn btn-secondary" type="button" data-i18n="saveAndPlay">Save &amp; play</button>
       </div>
     </header>
     <!-- editor.js builds the form inside here -->
@@ -54,9 +63,10 @@
       <button id="board-home" class="btn btn-small btn-ghost" type="button" data-i18n="home">⌂ Home</button>
       <div id="board-title" class="board-title" dir="auto"></div>
       <div class="toolbar-right">
+        <select class="theme-select" aria-label="Theme"></select>
         <button id="board-reset" class="btn btn-small btn-ghost" type="button" data-i18n="resetGame">Reset game</button>
         <button id="board-fullscreen" class="btn btn-small btn-ghost" type="button" data-i18n="fullscreen">⛶ Full screen</button>
-        <button id="board-end" class="btn btn-small btn-gold" type="button" data-i18n="endGame">End game</button>
+        <button id="board-end" class="btn btn-small btn-primary" type="button" data-i18n="endGame">End game</button>
       </div>
     </div>
 
@@ -69,16 +79,23 @@
     <!-- Full-screen question overlay (hidden until a tile is clicked) -->
     <div id="question-overlay" class="overlay hidden">
       <div class="q-header">
-        <span id="q-category" class="q-category" dir="auto"></span>
+        <span class="q-category-wrap">
+          <img id="q-cat-image" class="q-cat-image hidden" alt="">
+          <span id="q-category" class="q-category" dir="auto"></span>
+        </span>
         <span id="q-points" class="q-points"></span>
       </div>
       <div id="q-timer" class="q-timer"></div>
-      <div id="q-text" class="q-text" dir="auto"></div>
+      <!-- The question text, and its picture if it has one -->
+      <div class="q-body">
+        <div id="q-text" class="q-text" dir="auto"></div>
+        <img id="q-image" class="q-image hidden" alt="">
+      </div>
       <div id="q-answer" class="q-answer hidden" dir="auto"></div>
       <div class="q-controls">
-        <button id="q-show-answer" class="btn btn-gold" type="button" data-i18n="showAnswer">Show answer</button>
-        <button id="q-pause" class="btn btn-blue" type="button" data-i18n="pause">Pause</button>
-        <button id="q-restart" class="btn btn-blue" type="button" data-i18n="restartTimer">Restart timer</button>
+        <button id="q-show-answer" class="btn btn-primary" type="button" data-i18n="showAnswer">Show answer</button>
+        <button id="q-pause" class="btn btn-secondary" type="button" data-i18n="pause">Pause</button>
+        <button id="q-restart" class="btn btn-secondary" type="button" data-i18n="restartTimer">Restart timer</button>
         <button id="q-close" class="btn btn-ghost" type="button" data-i18n="closeToBoard">Close ✕</button>
       </div>
       <!-- A copy of the scoreboard so the host can score without closing -->
@@ -90,7 +107,7 @@
       <h1 class="final-title" data-i18n="finalScores">Final scores</h1>
       <ol id="final-list" class="final-list"></ol>
       <div class="q-controls">
-        <button id="final-back" class="btn btn-blue" type="button" data-i18n="backToBoard">Back to board</button>
+        <button id="final-back" class="btn btn-secondary" type="button" data-i18n="backToBoard">Back to board</button>
         <button id="final-home" class="btn btn-ghost" type="button" data-i18n="home">⌂ Home</button>
       </div>
     </div>
@@ -102,7 +119,7 @@
       <div id="modal-message" class="modal-message"></div>
       <input id="modal-input" class="modal-input hidden" type="text">
       <div class="modal-buttons">
-        <button id="modal-ok" class="btn btn-gold" type="button">OK</button>
+        <button id="modal-ok" class="btn btn-primary" type="button">OK</button>
         <button id="modal-cancel" class="btn btn-ghost" type="button">Cancel</button>
       </div>
     </div>
@@ -115,6 +132,7 @@
   -->
   <script src="js/i18n.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/images.js"></script>
   <script src="js/sample-game.js"></script>
   <script src="js/sounds.js"></script>
   <script src="js/home.js"></script>

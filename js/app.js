@@ -94,10 +94,39 @@ App.promptBox = function (message, defaultValue, inputType) {
   return App.modal({ message: message, showCancel: true, withInput: true, defaultValue: defaultValue, inputType: inputType });
 };
 
+// ---------- Themes ----------
+// Each theme is a block of colors in css/style.css (html[data-theme="..."]).
+// The name in this list must match the name used there.
+App.THEMES = ['modern', 'ramadan', 'daylight'];
+
+/** Switch to a theme and remember it for next time. */
+App.applyTheme = function (name) {
+  if (App.THEMES.indexOf(name) < 0) name = App.THEMES[0];
+  document.documentElement.dataset.theme = name;
+  localStorage.setItem('quizboard.theme', name);
+  // Keep every theme dropdown on the page showing the same choice.
+  document.querySelectorAll('.theme-select').forEach(function (select) { select.value = name; });
+};
+
+/** Fill the theme dropdowns (in the current language) and listen for changes. */
+App.fillThemeSelects = function () {
+  const current = document.documentElement.dataset.theme;
+  document.querySelectorAll('.theme-select').forEach(function (select) {
+    select.innerHTML = '';
+    App.THEMES.forEach(function (name) {
+      // Label keys look like "theme_modern" (see i18n.js)
+      select.append(App.el('option', { value: name }, App.t('theme_' + name)));
+    });
+    select.value = current;
+    select.onchange = function () { App.applyTheme(select.value); };
+  });
+};
+
 // ---------- Start-up ----------
 
 /** When the language changes, redraw whichever screen is visible. */
 App.onLanguageChange = function () {
+  App.fillThemeSelects();
   if (App.currentScreen === 'home') App.Home.render();
   if (App.currentScreen === 'editor') App.Editor.render();
   if (App.currentScreen === 'board') App.Board.render();
@@ -106,7 +135,15 @@ App.onLanguageChange = function () {
 document.addEventListener('DOMContentLoaded', function () {
   App.installSampleGame();          // adds the example game the first time
   App.applyLanguage();              // English or Arabic labels + direction
+  App.applyTheme(document.documentElement.dataset.theme);
+  App.fillThemeSelects();
+  App.Images.cleanup();             // remove pictures no game uses any more
   document.getElementById('lang-toggle').addEventListener('click', App.toggleLanguage);
+
+  // If a picture is dropped outside a drop area, don't let the browser
+  // leave the app to show the picture.
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); });
 
   App.Home.init();
   App.Editor.init();

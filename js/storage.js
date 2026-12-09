@@ -96,6 +96,7 @@ App.Storage = (function () {
       timerOn: true,
       timerSeconds: 30,
       soundOn: true,
+      catImagePos: 'below',   // category pictures: 'below' or 'beside' the title
     };
     for (let q = 0; q < numQs; q++) game.points.push((q + 1) * 100);
     for (let c = 0; c < numCats; c++) {
@@ -105,8 +106,8 @@ App.Storage = (function () {
   }
 
   function makeEmptyCategory(numQs) {
-    const cat = { title: '', questions: [] };
-    for (let q = 0; q < numQs; q++) cat.questions.push({ text: '', answer: '' });
+    const cat = { title: '', image: null, questions: [] };
+    for (let q = 0; q < numQs; q++) cat.questions.push({ text: '', answer: '', image: null });
     return cat;
   }
 

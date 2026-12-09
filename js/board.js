@@ -34,6 +34,8 @@ App.Board = (function () {
     $('q-pause').addEventListener('click', togglePause);
     $('q-restart').addEventListener('click', restartTimer);
     $('q-close').addEventListener('click', closeQuestion);
+    // Click the question picture to show it full screen; click again to shrink.
+    $('q-image').addEventListener('click', function () { $('q-image').classList.toggle('zoomed'); });
 
     $('final-back').addEventListener('click', function () { $('final-overlay').classList.add('hidden'); });
     $('final-home').addEventListener('click', goHome);
@@ -41,7 +43,10 @@ App.Board = (function () {
     // Keyboard shortcut: Escape closes the question.
     document.addEventListener('keydown', function (e) {
       if (App.currentScreen !== 'board') return;
-      if (e.key === 'Escape' && current) closeQuestion();
+      if (e.key !== 'Escape' || !current) return;
+      // Escape first shrinks a zoomed picture, then closes the question.
+      if ($('q-image').classList.contains('zoomed')) $('q-image').classList.remove('zoomed');
+      else closeQuestion();
     });
   }
 
@@ -63,6 +68,9 @@ App.Board = (function () {
 
     game = g;
     play = App.Storage.loadPlayState(game);
+    // Load this game's pictures into memory first, so tiles and questions
+    // can show them instantly.
+    await App.Images.preload(game);
     current = null;
     App.Sounds.enabled = game.soundOn;
     $('question-overlay').classList.add('hidden');
@@ -107,16 +115,26 @@ App.Board = (function () {
     grid.style.setProperty('--cols', game.categories.length);
     grid.style.setProperty('--rows', game.points.length);
 
+    // Category pictures go under or beside the title (a setting in the editor).
+    const pos = game.catImagePos === 'beside' ? 'beside' : 'below';
+    const hasCatImages = game.categories.some(function (cat) { return App.Images.cached(cat.image); });
+    grid.className = 'board-grid pos-' + pos + (hasCatImages ? ' has-cat-images' : '');
+
     // The grid fills row by row: first all titles, then each row of points.
-    game.categories.forEach(function (cat) {
-      grid.append(App.el('div', { className: 'cat-title', dir: 'auto' }, cat.title));
+    // "col-N" lets a theme give each column its own color (see Daylight).
+    game.categories.forEach(function (cat, c) {
+      const head = App.el('div', { className: 'cat-title col-' + (c % 8) + ' pos-' + pos });
+      const src = App.Images.cached(cat.image);
+      if (src) head.append(App.el('img', { className: 'cat-image', src: src, alt: '' }));
+      head.append(App.el('span', { className: 'cat-name', dir: 'auto' }, cat.title));
+      grid.append(head);
     });
     game.points.forEach(function (points, q) {
       game.categories.forEach(function (cat, c) {
         const used = play.used[c][q];
         const tile = App.el('button', {
           type: 'button',
-          className: 'tile' + (used ? ' used' : ''),
+          className: 'tile col-' + (c % 8) + (used ? ' used' : ''),
           onclick: function () { tileClicked(c, q); },
         }, points);
         grid.append(tile);
@@ -176,9 +194,24 @@ App.Board = (function () {
     const q = cat.questions[current.q];
     $('q-category').textContent = cat.title;
     $('q-points').textContent = game.points[current.q] + ' ' + t('pointsShort');
+    // Small category picture next to the category name
+    const catSrc = App.Images.cached(cat.image);
+    $('q-cat-image').classList.toggle('hidden', !catSrc);
+    if (catSrc) $('q-cat-image').src = catSrc;
+
+    // The question's own picture (if any)
+    const imgSrc = App.Images.cached(q.image);
+    const image = $('q-image');
+    image.classList.toggle('hidden', !imgSrc);
+    image.classList.remove('zoomed');
+    if (imgSrc) image.src = imgSrc;
+
     const text = $('q-text');
-    text.textContent = q.text || t('noQuestion');
+    // A picture-only question has no text, and that's fine.
+    text.textContent = q.text || (imgSrc ? '' : t('noQuestion'));
+    text.classList.toggle('hidden', !q.text && !!imgSrc);
     text.classList.toggle('long', (q.text || '').length > 90);
+    text.classList.toggle('with-image', !!imgSrc);
     $('q-answer').textContent = q.answer || t('noAnswer');
     $('q-show-answer').textContent = $('q-answer').classList.contains('hidden') ? t('showAnswer') : t('hideAnswer');
     $('q-pause').textContent = paused ? t('resume') : t('pause');
