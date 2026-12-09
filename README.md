@@ -40,8 +40,7 @@ Inside your browser (localStorage, plus IndexedDB for pictures), **not in the pr
 
 ## Export and import (moving games and backups)
 - **⬇ Export** on a game, or **⬇ Export all**, downloads a `.quizboard.json` file with the games and their pictures.
-- You can protect the file with a **password** (optional). It is then encrypted (AES-256), and nobody can read it without the password.
-  If you forget the password, the file **cannot be recovered**.
+- The file is saved on your computer only. Nothing is uploaded anywhere.
 - **⬆ Import** on the Home screen adds the games from such a file. Existing games are never overwritten.
 
 Typical use: build games on your computer, export them, then open your hosted site and import them there.
@@ -55,7 +54,7 @@ Keep the exported files as backups.
 | `js/i18n.js` | English and Arabic interface text, and the language switch |
 | `js/storage.js` | Saving and loading games, scores and used tiles |
 | `js/images.js` | Saving pictures (IndexedDB) and shrinking them when added |
-| `js/transfer.js` | Export and import of games, with optional password encryption |
+| `js/transfer.js` | Export and import of games (with their pictures) |
 | `js/sample-game.js` | The example game |
 | `js/sounds.js` | Sound effects made in code (Web Audio API) |
 | `js/home.js` | Home screen |

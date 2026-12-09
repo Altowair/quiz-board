@@ -11,10 +11,7 @@
  *
  * THE FILE
  *  A ".quizboard.json" file containing the games and their pictures.
- *  If you choose a password, everything inside is encrypted with
- *  AES-GCM (a strong, standard encryption built into the browser) using
- *  a key made from your password. Without the password the file is
- *  unreadable. If you forget the password, the file cannot be recovered!
+ *  It stays on your computer: nothing is uploaded anywhere.
  */
 
 window.App = window.App || {};
@@ -30,9 +27,6 @@ App.Transfer = (function () {
   async function exportGames(games, fileBaseName) {
     if (!games.length) return App.alertBox(t('noGamesToExport'));
 
-    const password = await askNewPassword();
-    if (password === null) return;               // cancelled
-
     // Collect the pictures these games use.
     const images = {};
     for (const game of games) {
@@ -42,24 +36,7 @@ App.Transfer = (function () {
       }
     }
     const pkg = { format: FORMAT, version: VERSION, exportedAt: new Date().toISOString(), games: games, images: images };
-    const output = password ? await encrypt(pkg, password) : pkg;
-
-    download(JSON.stringify(output), safeFileName(fileBaseName) + '.quizboard.json');
-  }
-
-  /**
-   * Ask for an optional password (typed twice to avoid typos).
-   * Returns the password, '' for no password, or null if cancelled.
-   */
-  async function askNewPassword() {
-    while (true) {
-      const first = await App.promptBox(t('exportPassword'), '', 'password');
-      if (first === null || first === '') return first;
-      const second = await App.promptBox(t('repeatPassword'), '', 'password');
-      if (second === null) return null;
-      if (first === second) return first;
-      await App.alertBox(t('passwordMismatch'));
-    }
+    download(JSON.stringify(pkg), safeFileName(fileBaseName) + '.quizboard.json');
   }
 
   /** Make the browser download some text as a file. */
@@ -90,20 +67,6 @@ App.Transfer = (function () {
       return App.alertBox(t('notQuizFile'));
     }
     if (!pkg || pkg.format !== FORMAT) return App.alertBox(t('notQuizFile'));
-
-    // Password-protected? Ask until it's right (or the user cancels).
-    if (pkg.encrypted) {
-      while (true) {
-        const password = await App.promptBox(t('enterPassword'), '', 'password');
-        if (password === null) return;
-        try {
-          pkg = await decrypt(pkg, password);
-          break;
-        } catch (err) {
-          await App.alertBox(t('wrongPassword'));
-        }
-      }
-    }
 
     if (!Array.isArray(pkg.games)) return App.alertBox(t('notQuizFile'));
 
@@ -150,61 +113,6 @@ App.Transfer = (function () {
         };
       }),
     };
-  }
-
-  // ---------- Encryption (Web Crypto API, built into the browser) ----------
-
-  const encoder = new TextEncoder();
-
-  /** Turn a password into an encryption key. PBKDF2 makes guessing slow. */
-  async function deriveKey(password, salt) {
-    const base = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: salt, iterations: 250000, hash: 'SHA-256' },
-      base,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt']
-    );
-  }
-
-  async function encrypt(obj, password) {
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const key = await deriveKey(password, salt);
-    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, encoder.encode(JSON.stringify(obj)));
-    return {
-      format: FORMAT,
-      version: VERSION,
-      encrypted: true,
-      salt: toBase64(salt),
-      iv: toBase64(iv),
-      data: toBase64(new Uint8Array(data)),
-    };
-  }
-
-  /** Throws an error if the password is wrong. */
-  async function decrypt(pkg, password) {
-    const key = await deriveKey(password, fromBase64(pkg.salt));
-    const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(pkg.iv) }, key, fromBase64(pkg.data));
-    return JSON.parse(new TextDecoder().decode(data));
-  }
-
-  // Base64 turns bytes into plain text so they can go in a JSON file.
-  function toBase64(bytes) {
-    let binary = '';
-    const CHUNK = 0x8000;   // do it in pieces; very long strings at once crash
-    for (let i = 0; i < bytes.length; i += CHUNK) {
-      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
-    }
-    return btoa(binary);
-  }
-
-  function fromBase64(text) {
-    const binary = atob(text);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes;
   }
 
   return { exportGames: exportGames, importFile: importFile };
