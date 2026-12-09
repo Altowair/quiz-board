@@ -9,6 +9,17 @@ App.Home = (function () {
   const t = function (k, v) { return App.t(k, v); };
 
   function init() {
+    // Import: our button opens the hidden file chooser.
+    const fileInput = document.getElementById('import-file');
+    document.getElementById('btn-import').addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', function () {
+      if (fileInput.files[0]) App.Transfer.importFile(fileInput.files[0]);
+      fileInput.value = '';   // so the same file can be chosen again
+    });
+    document.getElementById('btn-export-all').addEventListener('click', function () {
+      App.Transfer.exportGames(App.Storage.loadAll(), 'quiz-games-backup');
+    });
+
     document.getElementById('btn-create').addEventListener('click', function () {
       const game = App.Storage.createEmptyGame('');
       // Give the default teams names in the current language.
@@ -56,6 +67,7 @@ App.Home = (function () {
           App.el('button', { className: 'btn btn-primary', type: 'button', onclick: function () { App.Board.open(game.id); } }, t('play')),
           App.el('button', { className: 'btn btn-secondary', type: 'button', onclick: function () { App.Editor.open(App.Storage.getGame(game.id), false); } }, t('edit')),
           App.el('button', { className: 'btn btn-ghost', type: 'button', onclick: function () { duplicate(game); } }, t('duplicate')),
+          App.el('button', { className: 'btn btn-ghost', type: 'button', onclick: function () { App.Transfer.exportGames([App.Storage.getGame(game.id)], game.name || t('untitled')); } }, t('exportGame')),
           App.el('button', { className: 'btn btn-danger', type: 'button', onclick: function () { remove(game); } }, t('delete')),
         ]),
       ]);

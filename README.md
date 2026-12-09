@@ -33,8 +33,19 @@ In the editor, use **🖼 Add picture** next to a category title or a question, 
 - Pictures are made smaller automatically when you add them, and saved in the browser's built-in database (IndexedDB).
 
 ## Where are my games saved?
-In this browser's **localStorage**, on this computer only.
-If you open the file in a different browser or on another computer, the games won't be there.
+Inside your browser (localStorage, plus IndexedDB for pictures), **not in the project files**.
+- Publishing this code online does **not** publish your questions.
+- Each browser, computer and website address has its own separate storage.
+  Games made in one place don't show up in another until you import them there.
+
+## Export and import (moving games and backups)
+- **⬇ Export** on a game, or **⬇ Export all**, downloads a `.quizboard.json` file with the games and their pictures.
+- You can protect the file with a **password** (optional). It is then encrypted (AES-256), and nobody can read it without the password.
+  If you forget the password, the file **cannot be recovered**.
+- **⬆ Import** on the Home screen adds the games from such a file. Existing games are never overwritten.
+
+Typical use: build games on your computer, export them, then open your hosted site and import them there.
+Keep the exported files as backups.
 
 ## How the code is organized
 | File | What it does |
@@ -44,6 +55,7 @@ If you open the file in a different browser or on another computer, the games wo
 | `js/i18n.js` | English and Arabic interface text, and the language switch |
 | `js/storage.js` | Saving and loading games, scores and used tiles |
 | `js/images.js` | Saving pictures (IndexedDB) and shrinking them when added |
+| `js/transfer.js` | Export and import of games, with optional password encryption |
 | `js/sample-game.js` | The example game |
 | `js/sounds.js` | Sound effects made in code (Web Audio API) |
 | `js/home.js` | Home screen |

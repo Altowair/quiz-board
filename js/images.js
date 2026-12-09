@@ -170,8 +170,15 @@ App.Images = (function () {
     }
   }
 
+  /** Store picture data under a known id (used when importing games). */
+  async function save(id, data) {
+    await put(id, data);
+    cache.set(id, data);
+  }
+
   return {
     importFile: importFile,
+    save: save,
     get: get,
     cached: cached,
     preload: preload,

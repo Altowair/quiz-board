@@ -35,7 +35,13 @@
     <main class="home-main">
       <div class="home-actions">
         <h2 data-i18n="myGames">My games</h2>
-        <button id="btn-create" class="btn btn-primary" type="button" data-i18n="createGame">+ Create new game</button>
+        <div class="home-buttons">
+          <button id="btn-import" class="btn btn-ghost" type="button" data-i18n="importGames">⬆ Import</button>
+          <button id="btn-export-all" class="btn btn-ghost" type="button" data-i18n="exportAll">⬇ Export all</button>
+          <button id="btn-create" class="btn btn-primary" type="button" data-i18n="createGame">+ Create new game</button>
+          <!-- Hidden file chooser used by the Import button -->
+          <input id="import-file" type="file" accept=".json,application/json" class="hidden">
+        </div>
       </div>
       <!-- home.js fills this list -->
       <ul id="game-list" class="game-list"></ul>
@@ -133,6 +139,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/images.js"></script>
+  <script src="js/transfer.js"></script>
   <script src="js/sample-game.js"></script>
   <script src="js/sounds.js"></script>
   <script src="js/home.js"></script>
